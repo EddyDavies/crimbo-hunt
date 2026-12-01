@@ -3,6 +3,7 @@ import { IMAGE_MIME, MAX_REFERENCE_BYTES } from './judge';
 import { HttpError, bearer, errorResponse, json, normalizeCode, randomRoomCode, safeEqual } from './util';
 
 export { GameRoom } from './room';
+export { Relay } from './relay';
 
 // Local dev servers on loopback or a private LAN (phones testing against a laptop).
 const DEV_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3})(:\d+)?$/;
@@ -115,6 +116,11 @@ export default {
       if (parts[0] !== 'api') {
         if (url.pathname === '/' || url.pathname === '/health') return withCors(json({ ok: true }), origin);
         throw new HttpError(404, 'Not found');
+      }
+      if (parts[1] === 'relay' && parts.length === 3) {
+        const room = parts[2].toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 40);
+        if (!room) throw new HttpError(404, 'Not found');
+        return env.RELAY.get(env.RELAY.idFromName(room)).fetch(req);
       }
       if (parts[1] === 'turn' && parts.length === 2 && req.method === 'GET') {
         return withCors(await turnServers(env), origin);

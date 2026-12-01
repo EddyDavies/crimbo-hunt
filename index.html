@@ -2,7 +2,40 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Crimbo Hunt</title>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Jost:wght@500;600;700&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+/* Peer stand-in: same calls the game makes on PeerJS, but every message goes
+   through the Worker's WebSocket relay, so phones on any wifi or 4G can join. */
+(()=>{const RELAY='wss://crimbo-hunt-api.rubberbench.workers.dev/api/relay/',PFX='crimbohunt-';
+class Em{constructor(){this._h={}}on(e,f){(this._h[e]=this._h[e]||[]).push(f);return this}_emit(e,...a){(this._h[e]||[]).slice().forEach(f=>{try{f(...a)}catch(x){console.error(x)}})}}
+const room=id=>String(id).replace(PFX,'');
+class HConn extends Em{constructor(cid,ws){super();this.cid=cid;this.ws=ws;this.open=true}
+ send(m){if(this.open&&this.ws.readyState===1)this.ws.send(JSON.stringify({_r:'send',cid:this.cid,m}))}
+ close(){if(this.open&&this.ws.readyState===1)this.ws.send(JSON.stringify({_r:'kick',cid:this.cid}));this.open=false}}
+class PConn extends Em{constructor(peer,id){super();this.peer=peer;this.open=false;this.dead=false;
+  const ws=this.ws=new WebSocket(RELAY+room(id)+'?peer='+peer.id);
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
+   if(m&&m._r==='ok'){this.open=true;this._emit('open');return}
+   if(m&&m._r==='err'){this.dead=true;peer._emit('error',{type:m.type});return}
+   this._emit('data',m)};
+  ws.onclose=()=>{const was=this.open;this.open=false;if(!this.dead&&was)this._emit('close');else if(!this.dead){this.dead=true;peer._emit('error',{type:'network'})}}}
+ send(m){if(this.open&&this.ws.readyState===1)this.ws.send(JSON.stringify(m))}
+ close(){this.dead=true;this.open=false;try{this.ws.close()}catch(x){}}}
+window.Peer=class extends Em{constructor(id){super();this.conns={};this.destroyed=false;
+  if(typeof id==='string'){this.id=id;this.isHost=true;this._host()}
+  else{this.id=(crypto.randomUUID?crypto.randomUUID():String(Math.random()).slice(2)).slice(0,12);setTimeout(()=>this._emit('open',this.id),0)}}
+ _host(){const ws=this.ws=new WebSocket(RELAY+room(this.id)+'?host=1');
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
+   if(m._r==='err'){this._emit('error',{type:m.type});return}
+   if(m._r==='open'){const c=new HConn(m.cid,ws);this.conns[m.cid]=c;this._emit('connection',c)}
+   else if(m._r==='data'){const c=this.conns[m.cid];if(c)c._emit('data',m.m)}
+   else if(m._r==='close'){const c=this.conns[m.cid];if(c){c.open=false;delete this.conns[m.cid];c._emit('close')}}};
+  ws.onopen=()=>{setTimeout(()=>{if(ws.readyState===1&&!this.destroyed&&!this._opened){this._opened=true;this._emit('open',this.id)}},300)};
+  ws.onclose=()=>{Object.values(this.conns).forEach(c=>{c.open=false;c._emit('close')});this.conns={};if(!this.destroyed)this._emit('disconnected')}}
+ reconnect(){if(this.isHost&&!this.destroyed){setTimeout(()=>this._host(),1500)}}
+ connect(id){return new PConn(this,id)}
+ destroy(){this.destroyed=true;try{this.ws&&this.ws.close()}catch(x){}}};
+})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 /* layout: unchanged from v1. look: midnight pine, frosted surfaces, one holly accent, motion on entry */
@@ -302,7 +335,7 @@ function startHost(){
  const change=()=>{broadcast();render()};
  function open(){
   G.code=Array.from({length:4},()=>'BCDFGHJKLMNPQRSTVWXZ'[Math.floor(Math.random()*20)]).join('');
-  peer=new Peer(ID+G.code,PEER_OPTS());
+  peer=new Peer(ID+G.code);
   peer.on('open',()=>{G.status='lobby';render()});
   peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();open()}else{app.insertAdjacentHTML('afterbegin',`<div class="err">Connection problem (${esc(e.type)}). Check the wifi and reload.</div>`)}});
   peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
@@ -373,7 +406,7 @@ function startPlayer(){
  const save=()=>{try{localStorage.setItem('ch_'+CODE,JSON.stringify({pid,name,group:grp}))}catch(e){}};
  function connect(){
   phase='connecting';render();
-  peerP=new Peer(PEER_OPTS());
+  peerP=new Peer();
   peerP.on('open',link);
   peerP.on('disconnected',()=>{try{peerP.reconnect()}catch(e){}});
   peerP.on('error',e=>{if(e.type==='peer-unavailable'){err='Cannot find that game. Check the code with the host.';if(S){lost=true;render();setTimeout(link,3000)}else{phase='join';render()}}else{lost=true;render();setTimeout(()=>{try{peerP.destroy()}catch(x){}connect()},3000)}});
@@ -428,12 +461,7 @@ function startPlayer(){
  if(ses&&ses.pid)connect();else render();
 }
 /* ================= ROUTE ================= */
-/* TURN relay via the Worker so phones on office wifi or 4G can reach the host */
-const TURN_URL='https://crimbo-hunt-api.rubberbench.workers.dev/api/turn';let ICE=null;
-function PEER_OPTS(){return ICE?{config:{iceServers:ICE}}:{}}
-Promise.race([fetch(TURN_URL).then(r=>r.ok?r.json():null).then(d=>{if(d&&Array.isArray(d.iceServers)&&d.iceServers.length)ICE=d.iceServers}).catch(()=>{}),new Promise(r=>setTimeout(r,4000))]).then(()=>{
 if(IS_HOST)startHost();
 else if(CODE)startPlayer();
 else app.innerHTML=`<h1>Crimbo Hunt</h1><div class="mute">A Christmas scavenger hunt for the whole room</div><a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="?host">Host a game</a><div class="d" style="font-size:18px;margin-top:10px">Or join with a code</div><input id="cc" maxlength="4" placeholder="ABCD" style="text-transform:uppercase;letter-spacing:.3em"><button class="btn" onclick="location.search='?code='+$('cc').value.trim().toUpperCase()">Join</button>`;
-});
 </script></body></html>

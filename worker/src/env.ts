@@ -3,6 +3,8 @@ import type { GameRoom } from './room';
 export interface Env {
   GAMES: DurableObjectNamespace<GameRoom>;
   PHOTOS: R2Bucket;
+  /** WebSocket relay rooms for the single-file PeerJS game. */
+  RELAY: DurableObjectNamespace<import('./relay').Relay>;
   /** Secret: bearer token needed to create a room. */
   HOST_SETUP_SECRET: string;
   /** Secret: OpenRouter API key for AI judging. */
