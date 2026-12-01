@@ -1,0 +1,6 @@
+# Copy to worker/.dev.vars (gitignored) for `pnpm dev:worker`.
+# Ask Eddy for the real values; never commit them.
+HOST_SETUP_SECRET=change-me
+# "mock" judges without calling an AI; "live" calls OpenRouter and needs the key below.
+AI_MODE=mock
+OPENROUTER_API_KEY=
