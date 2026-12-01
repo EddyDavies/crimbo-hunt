@@ -1,0 +1,10 @@
+packages:
+  - worker
+  - frontend
+
+# Supply-chain hardening: wait 7 days before installing a newly published version,
+# block git/tarball subdependencies and allow no install scripts by default.
+minimumReleaseAge: 10080
+blockExoticSubdeps: true
+onlyBuiltDependencies: []
+strictDepBuilds: true

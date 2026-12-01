@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "crimbo-hunt-api",
+  // Pinned to the rubberbench account so a deploy can never land on another account.
+  "account_id": "3e750583c46aa3924164981786576ed4",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  "durable_objects": {
+    "bindings": [{ "name": "GAMES", "class_name": "GameRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }],
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "crimbo-hunt-photos" }],
+  "vars": {
+    "OPENAI_MODEL": "gpt-4.1-mini",
+    "AI_MODE": "openai",
+    // Set to the Tiiny Host origin once known, e.g. "https://crimbo-hunt.tiiny.site"
+    "ALLOWED_ORIGINS": ""
+  }
+  // Secrets (wrangler secret put): HOST_SETUP_SECRET, OPENAI_API_KEY
+}
