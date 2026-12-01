@@ -12,10 +12,10 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }],
   "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "crimbo-hunt-photos" }],
   "vars": {
-    "OPENAI_MODEL": "gpt-4.1-mini",
-    "AI_MODE": "openai",
+    "AI_MODEL": "anthropic/claude-haiku-5.5",
+    "AI_MODE": "live",
     // Set to the Tiiny Host origin once known, e.g. "https://crimbo-hunt.tiiny.site"
     "ALLOWED_ORIGINS": ""
   }
-  // Secrets (wrangler secret put): HOST_SETUP_SECRET, OPENAI_API_KEY
+  // Secrets (wrangler secret put): HOST_SETUP_SECRET, OPENROUTER_API_KEY
 }

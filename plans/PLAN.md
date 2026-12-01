@@ -6,7 +6,7 @@ Build a mobile multiplayer Christmas scavenger hunt in a three-hour hackathon wi
 ## Architecture
 - Tiiny Host hosts all player and host HTML, CSS, JavaScript and reference images. Confirm external backend services are permitted by the hackathon rules.
 - Vite + TypeScript, two entry pages (`index.html`, `host.html`), relative asset paths (`base: './'`).
-- Cloudflare Worker (Hono optional), one SQLite-backed Durable Object per room, R2 for private photo storage, OpenAI vision API for judging. No Supabase, D1 or external auth provider.
+- Cloudflare Worker (Hono optional), one SQLite-backed Durable Object per room, R2 for private photo storage, OpenRouter vision model (default anthropic/claude-haiku-5.5) for judging. No Supabase, D1 or external auth provider.
 - REST polling: 1–2 seconds in lobby, 3–5 seconds during play; local countdown from authoritative server timestamps. WebSockets optional.
 - Player and host bearer tokens issued by backend, stored locally; host creation protected by a setup secret. Never ship secrets in frontend.
 - AI judging is nonblocking: persist evidence and pending status, acknowledge immediately, then judge using Worker `waitUntil` and retry pending/failed jobs on a Durable Object alarm. Idempotent score writes. Queue is optional. Do not hold a database transaction across network calls.
@@ -82,7 +82,7 @@ Default 100 points per task: 80 quality + up to 20 speed. AI returns quality 0�
 Host creates room and shows QR; two actual phones join; host starts; both see same deadline; players submit photos/text; duplicate retry does not double-score; refresh preserves identity; late submissions rejected; AI failure is visible and recoverable; host reveals correctly ranked results. Test iOS Safari and Android Chrome, real venue network if possible, and 30 concurrent submissions if time permits. Use a short start delay (e.g. 3 seconds) to absorb polling latency.
 
 ## Deployment
-Owner 2: `npx wrangler login`, create R2 bucket, configure bindings/migration, `npx wrangler secret put OPENAI_API_KEY`, `npx wrangler secret put HOST_SETUP_SECRET`, `npx wrangler deploy` from worker directory. Owner 3: set frontend public API base URL, build both Vite pages, ZIP contents of dist (not parent directory), upload to Tiiny Host. Confirm actual origin with backend owner. Tiiny API automation optional, subject to account access; manual ZIP upload is baseline. Do not deploy frontend to Cloudflare.
+Owner 2: `npx wrangler login`, create R2 bucket, configure bindings/migration, `npx wrangler secret put OPENROUTER_API_KEY`, `npx wrangler secret put HOST_SETUP_SECRET`, `npx wrangler deploy` from worker directory. Owner 3: set frontend public API base URL, build both Vite pages, ZIP contents of dist (not parent directory), upload to Tiiny Host. Confirm actual origin with backend owner. Tiiny API automation optional, subject to account access; manual ZIP upload is baseline. Do not deploy frontend to Cloudflare.
 
 ## Cut list and risk
 Cut live player leaderboard, video, WebSockets, challenge editor, music, 3D and elaborate animation first. If AI is unreliable, retain pending submissions and use host scoring. If camera capture hint fails, allow gallery upload. Do not claim camera-only enforcement. Get consent for photos of people, avoid sensitive attributes, disclose AI processing, keep R2 private and delete evidence after event. The schedule is a target, not a guarantee; no live deployment or hackathon-rule verification has been performed in this plan.

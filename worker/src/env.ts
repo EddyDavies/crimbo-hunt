@@ -5,11 +5,11 @@ export interface Env {
   PHOTOS: R2Bucket;
   /** Secret: bearer token needed to create a room. */
   HOST_SETUP_SECRET: string;
-  /** Secret: OpenAI API key for AI judging. */
-  OPENAI_API_KEY?: string;
-  /** Vision model used by the judge. */
-  OPENAI_MODEL?: string;
-  /** 'openai' (default) or 'fake' for local development without a key. */
+  /** Secret: OpenRouter API key for AI judging. */
+  OPENROUTER_API_KEY?: string;
+  /** OpenRouter vision model id used by the judge. */
+  AI_MODEL?: string;
+  /** 'live' (default) or 'fake' for local development without a key. */
   AI_MODE?: string;
   /** Comma separated exact origins allowed by CORS (the Tiiny Host site). */
   ALLOWED_ORIGINS?: string;

@@ -14,7 +14,7 @@ A player can scan a QR link (`index.html?code=ABC123`), enter a nickname, wait, 
 6. End state: lock submit UI at deadline, show judging progress, then poll for revealed leaderboard. Handle offline/error states gracefully. Backend is final authority on deadline.
 
 ## API calls
-Use shared adapter for join, state, submit and leaderboard (see PLAN). Bearer token from join response. Mock lobby, running and judging/revealed states before backend arrives. Never embed host or OpenAI secrets.
+Use shared adapter for join, state, submit and leaderboard (see PLAN). Bearer token from join response. Mock lobby, running and judging/revealed states before backend arrives. Never embed host or AI API secrets.
 
 ## UX
 Christmas palette (deep green, cranberry, warm gold), large touch targets, prominent countdown, accessible contrast. Clear photo consent notice. Avoid heavy animation and frameworks if they slow delivery.

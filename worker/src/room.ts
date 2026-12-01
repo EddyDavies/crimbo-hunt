@@ -688,7 +688,11 @@ export class GameRoom extends DurableObject<Env> {
       }
       const verdict = await judge(
         { challenge, answer: row.answer, photo },
-        { apiKey: this.env.OPENAI_API_KEY, model: this.env.OPENAI_MODEL || 'gpt-4.1-mini', mode: this.env.AI_MODE || 'openai' },
+        {
+          apiKey: this.env.OPENROUTER_API_KEY,
+          model: this.env.AI_MODEL || 'anthropic/claude-haiku-5.5',
+          mode: this.env.AI_MODE || 'live',
+        },
       );
       const score = computeScore({
         valid: verdict.valid,
