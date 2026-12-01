@@ -302,7 +302,7 @@ function startHost(){
  const change=()=>{broadcast();render()};
  function open(){
   G.code=Array.from({length:4},()=>'BCDFGHJKLMNPQRSTVWXZ'[Math.floor(Math.random()*20)]).join('');
-  peer=new Peer(ID+G.code);
+  peer=new Peer(ID+G.code,PEER_OPTS());
   peer.on('open',()=>{G.status='lobby';render()});
   peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();open()}else{app.insertAdjacentHTML('afterbegin',`<div class="err">Connection problem (${esc(e.type)}). Check the wifi and reload.</div>`)}});
   peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
@@ -373,7 +373,7 @@ function startPlayer(){
  const save=()=>{try{localStorage.setItem('ch_'+CODE,JSON.stringify({pid,name,group:grp}))}catch(e){}};
  function connect(){
   phase='connecting';render();
-  peerP=new Peer();
+  peerP=new Peer(PEER_OPTS());
   peerP.on('open',link);
   peerP.on('disconnected',()=>{try{peerP.reconnect()}catch(e){}});
   peerP.on('error',e=>{if(e.type==='peer-unavailable'){err='Cannot find that game. Check the code with the host.';if(S){lost=true;render();setTimeout(link,3000)}else{phase='join';render()}}else{lost=true;render();setTimeout(()=>{try{peerP.destroy()}catch(x){}connect()},3000)}});
@@ -428,7 +428,12 @@ function startPlayer(){
  if(ses&&ses.pid)connect();else render();
 }
 /* ================= ROUTE ================= */
+/* TURN relay via the Worker so phones on office wifi or 4G can reach the host */
+const TURN_URL='https://crimbo-hunt-api.rubberbench.workers.dev/api/turn';let ICE=null;
+function PEER_OPTS(){return ICE?{config:{iceServers:ICE}}:{}}
+Promise.race([fetch(TURN_URL).then(r=>r.ok?r.json():null).then(d=>{if(d&&Array.isArray(d.iceServers)&&d.iceServers.length)ICE=d.iceServers}).catch(()=>{}),new Promise(r=>setTimeout(r,4000))]).then(()=>{
 if(IS_HOST)startHost();
 else if(CODE)startPlayer();
 else app.innerHTML=`<h1>Crimbo Hunt</h1><div class="mute">A Christmas scavenger hunt for the whole room</div><a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="?host">Host a game</a><div class="d" style="font-size:18px;margin-top:10px">Or join with a code</div><input id="cc" maxlength="4" placeholder="ABCD" style="text-transform:uppercase;letter-spacing:.3em"><button class="btn" onclick="location.search='?code='+$('cc').value.trim().toUpperCase()">Join</button>`;
+});
 </script></body></html>

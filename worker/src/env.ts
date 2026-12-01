@@ -13,4 +13,7 @@ export interface Env {
   AI_MODE?: string;
   /** Comma separated exact origins allowed by CORS (the Tiiny Host site). */
   ALLOWED_ORIGINS?: string;
+  /** Secrets: Cloudflare Realtime TURN key, used by GET /api/turn. */
+  TURN_KEY_ID?: string;
+  TURN_KEY_API_TOKEN?: string;
 }

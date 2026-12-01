@@ -62,6 +62,26 @@ async function getReference(name: string, env: Env): Promise<Response> {
   });
 }
 
+/** GET /api/turn: short-lived Cloudflare TURN credentials so phones behind NAT can reach the host's browser. */
+async function turnServers(env: Env): Promise<Response> {
+  if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) throw new HttpError(500, 'TURN is not configured');
+  const res = await fetch(
+    `https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.TURN_KEY_API_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ttl: 86400 }),
+    },
+  );
+  if (!res.ok) throw new HttpError(502, `TURN credentials failed (${res.status})`);
+  const data = (await res.json()) as { iceServers: { urls: string | string[]; username?: string; credential?: string }[] };
+  // Browsers block port 53; those URLs only add timeouts.
+  const iceServers = data.iceServers
+    .map((s) => ({ ...s, urls: ([] as string[]).concat(s.urls).filter((u) => !/:53(\?|$)/.test(u)) }))
+    .filter((s) => s.urls.length);
+  return json({ iceServers });
+}
+
 async function createGame(req: Request, env: Env): Promise<Response> {
   requireSetupSecret(req, env);
   const body = await req.text();
@@ -95,6 +115,9 @@ export default {
       if (parts[0] !== 'api') {
         if (url.pathname === '/' || url.pathname === '/health') return withCors(json({ ok: true }), origin);
         throw new HttpError(404, 'Not found');
+      }
+      if (parts[1] === 'turn' && parts.length === 2 && req.method === 'GET') {
+        return withCors(await turnServers(env), origin);
       }
       if (parts[1] === 'references') {
         if (parts.length === 2 && req.method === 'PUT') return withCors(await uploadReference(req, env), origin);

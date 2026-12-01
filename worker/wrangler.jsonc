@@ -15,7 +15,7 @@
     "AI_MODEL": "google/gemini-3.5-flash-lite",
     "AI_MODE": "live",
     // Set to the Tiiny Host origin once known, e.g. "https://crimbo-hunt.tiiny.site"
-    "ALLOWED_ORIGINS": ""
+    "ALLOWED_ORIGINS": "https://crimbo-hunt-game.tiiny.site"
   }
   // Secrets (wrangler secret put): HOST_SETUP_SECRET, OPENROUTER_API_KEY
 }
