@@ -1,4 +1,5 @@
 import type { Env } from './env';
+import { IMAGE_MIME, MAX_REFERENCE_BYTES } from './judge';
 import { HttpError, bearer, errorResponse, json, normalizeCode, randomRoomCode, safeEqual } from './util';
 
 export { GameRoom } from './room';
@@ -20,17 +21,49 @@ function withCors(res: Response, origin: string | null): Response {
   if (!origin) return res;
   const out = new Response(res.body, res);
   out.headers.set('Access-Control-Allow-Origin', origin);
-  out.headers.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, OPTIONS');
+  out.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, OPTIONS');
   out.headers.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
   out.headers.set('Access-Control-Max-Age', '600');
   out.headers.append('Vary', 'Origin');
   return out;
 }
 
-async function createGame(req: Request, env: Env): Promise<Response> {
+function requireSetupSecret(req: Request, env: Env) {
   const secret = bearer(req);
   if (!env.HOST_SETUP_SECRET) throw new HttpError(500, 'HOST_SETUP_SECRET is not configured');
   if (!secret || !safeEqual(secret, env.HOST_SETUP_SECRET)) throw new HttpError(401, 'Invalid setup secret');
+}
+
+const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+
+/** PUT /api/references: host uploads a reference photo; returns its public URL. */
+async function uploadReference(req: Request, env: Env): Promise<Response> {
+  requireSetupSecret(req, env);
+  const mime = (req.headers.get('Content-Type') ?? '').split(';')[0].trim();
+  if (!IMAGE_MIME.includes(mime)) throw new HttpError(415, 'Reference must be JPEG, PNG, WebP or GIF');
+  const bytes = await req.arrayBuffer();
+  if (bytes.byteLength === 0) throw new HttpError(400, 'Empty body');
+  if (bytes.byteLength > MAX_REFERENCE_BYTES) throw new HttpError(413, 'Reference image is larger than 4 MB');
+  const name = `${crypto.randomUUID()}.${EXT[mime]}`;
+  await env.PHOTOS.put(`refs/${name}`, bytes, { httpMetadata: { contentType: mime } });
+  return json({ url: `${new URL(req.url).origin}/api/references/${name}` });
+}
+
+/** GET /api/references/:name: public, so players can see what to look for. */
+async function getReference(name: string, env: Env): Promise<Response> {
+  if (!/^[A-Za-z0-9._-]+$/.test(name)) throw new HttpError(404, 'Not found');
+  const obj = await env.PHOTOS.get(`refs/${name}`);
+  if (!obj) throw new HttpError(404, 'Not found');
+  return new Response(obj.body, {
+    headers: {
+      'Content-Type': obj.httpMetadata?.contentType ?? 'image/jpeg',
+      'Cache-Control': 'public, max-age=86400, immutable',
+    },
+  });
+}
+
+async function createGame(req: Request, env: Env): Promise<Response> {
+  requireSetupSecret(req, env);
   const body = await req.text();
   if (body.length > 200_000) throw new HttpError(413, 'Body too large');
   let parsed: Record<string, unknown>;
@@ -61,6 +94,11 @@ export default {
       const parts = url.pathname.split('/').filter(Boolean);
       if (parts[0] !== 'api') {
         if (url.pathname === '/' || url.pathname === '/health') return withCors(json({ ok: true }), origin);
+        throw new HttpError(404, 'Not found');
+      }
+      if (parts[1] === 'references') {
+        if (parts.length === 2 && req.method === 'PUT') return withCors(await uploadReference(req, env), origin);
+        if (parts.length === 3 && req.method === 'GET') return withCors(await getReference(parts[2], env), origin);
         throw new HttpError(404, 'Not found');
       }
       if (parts[1] !== 'games') throw new HttpError(404, 'Not found');

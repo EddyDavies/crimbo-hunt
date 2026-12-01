@@ -4,15 +4,17 @@ import type {
   CreateGameRequest,
   GameState,
   GameStatus,
+  HostChallenge,
   HostSubmission,
   LeaderboardResponse,
   LeaderboardRow,
   MySubmission,
   PublicChallenge,
+  ReferenceProfile,
   SubmissionStatus,
 } from '../../shared/types';
 import type { Env } from './env';
-import { judge } from './judge';
+import { type JudgeConfig, fetchReferenceUrl, judge, profileReference, toDataUrl } from './judge';
 import { HttpError, bearer, clamp, errorResponse, json, randomToken, sha256Hex } from './util';
 
 const START_DELAY_MS = 3_000;
@@ -55,6 +57,7 @@ type SubmissionRow = {
   attempts: number;
   processing_until: number | null;
   overridden: number;
+  ai_json: string | null;
 };
 
 type Caller = { role: 'host' } | { role: 'player'; player: PlayerRow };
@@ -127,7 +130,10 @@ function validateChallenges(raw: unknown): Challenge[] {
       } catch {
         throw new HttpError(400, `${id}: referenceImage must be an absolute URL`);
       }
-      if (u.protocol !== 'https:') throw new HttpError(400, `${id}: referenceImage must be HTTPS`);
+      const loopback = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
+      if (u.protocol !== 'https:' && !(loopback && u.protocol === 'http:')) {
+        throw new HttpError(400, `${id}: referenceImage must be HTTPS`);
+      }
     }
     const expectedAnswer = optStr(c.expectedAnswer, `${id}.expectedAnswer`, 200);
     if (judging === 'exact' && !expectedAnswer) throw new HttpError(400, `${id}: exact judging needs expectedAnswer`);
@@ -158,6 +164,7 @@ export class GameRoom extends DurableObject<Env> {
   private sql: SqlStorage;
   private inFlight = 0;
   private challengeCache: Challenge[] | null = null;
+  private profileInFlight = new Map<string, Promise<ReferenceProfile>>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -201,7 +208,18 @@ export class GameRoom extends DurableObject<Env> {
         UNIQUE (player_id, challenge_id),
         UNIQUE (player_id, request_id)
       );
+      CREATE TABLE IF NOT EXISTS reference_profiles (
+        challenge_id TEXT PRIMARY KEY,
+        reference_url TEXT NOT NULL,
+        profile_json TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
     `);
+    try {
+      this.sql.exec('ALTER TABLE submissions ADD COLUMN ai_json TEXT');
+    } catch {
+      // Column already exists.
+    }
   }
 
   // ---------- routing ----------
@@ -226,6 +244,7 @@ export class GameRoom extends DurableObject<Env> {
       if (parts[0] === 'end' && m === 'POST') return hostOnly(), json(this.end(game));
       if (parts[0] === 'extend' && m === 'POST') return hostOnly(), json(await this.extend(req, game));
       if (parts[0] === 'reveal' && m === 'POST') return hostOnly(), json(await this.reveal(req, game));
+      if (parts[0] === 'challenges' && m === 'GET') return hostOnly(), json({ challenges: this.hostChallenges(game) });
       if (parts[0] === 'leaderboard' && m === 'GET') {
         if (caller.role !== 'host' && game.status !== 'revealed') {
           throw new HttpError(403, 'Results are not revealed yet');
@@ -380,6 +399,12 @@ export class GameRoom extends DurableObject<Env> {
     const startAt = Date.now() + START_DELAY_MS;
     const endAt = startAt + game.duration_s * 1000;
     this.sql.exec("UPDATE game SET status = 'running', start_at = ?, end_at = ? WHERE id = 1", startAt, endAt);
+    // Write the AI judging briefs now so the first submissions don't wait for them.
+    for (const c of this.challenges(game)) {
+      if (c.judging === 'ai' && c.referenceImage) {
+        this.getProfile(c).catch((err) => console.error('profile prewarm failed', c.id, err));
+      }
+    }
     return this.state(this.game()!, { role: 'host' });
   }
 
@@ -686,14 +711,8 @@ export class GameRoom extends DurableObject<Env> {
         if (!obj) throw new Error('Photo missing from storage');
         photo = { bytes: new Uint8Array(await obj.arrayBuffer()), mime: row.photo_mime ?? 'image/jpeg' };
       }
-      const verdict = await judge(
-        { challenge, answer: row.answer, photo },
-        {
-          apiKey: this.env.OPENROUTER_API_KEY,
-          model: this.env.AI_MODEL || 'anthropic/claude-haiku-5.5',
-          mode: this.env.AI_MODE || 'live',
-        },
-      );
+      const profile = challenge.referenceImage ? await this.getProfile(challenge) : null;
+      const verdict = await judge({ challenge, profile, answer: row.answer, photo }, this.judgeConfig());
       const score = computeScore({
         valid: verdict.valid,
         quality: verdict.quality,
@@ -704,11 +723,16 @@ export class GameRoom extends DurableObject<Env> {
       });
       // Only a still-pending, non-overridden submission may be scored (idempotent).
       this.sql.exec(
-        `UPDATE submissions SET status = 'scored', quality = ?, score = ?, reason = ?, processing_until = NULL
+        `UPDATE submissions SET status = 'scored', quality = ?, score = ?, reason = ?, ai_json = ?, processing_until = NULL
          WHERE id = ? AND status = 'pending' AND overridden = 0`,
         verdict.valid ? verdict.quality : 0,
         score,
         (verdict.valid ? '' : 'Invalid: ') + verdict.reason,
+        JSON.stringify({
+          sameSubject: verdict.sameSubject,
+          matchingFeatures: verdict.matchingFeatures,
+          conflictingFeatures: verdict.conflictingFeatures,
+        }),
         id,
       );
     } catch (err) {
@@ -726,6 +750,64 @@ export class GameRoom extends DurableObject<Env> {
       );
       if (!exhausted) await this.ensureAlarm();
     }
+  }
+
+  private judgeConfig(): JudgeConfig {
+    return {
+      apiKey: this.env.OPENROUTER_API_KEY,
+      model: this.env.AI_MODEL || 'anthropic/claude-haiku-5.5',
+      mode: this.env.AI_MODE || 'live',
+      loadReference: (url) => this.loadReference(url),
+    };
+  }
+
+  /** Reference photos uploaded to this backend are read straight from R2; others are fetched. */
+  private async loadReference(url: string): Promise<string> {
+    const m = /\/api\/references\/([A-Za-z0-9._-]+)$/.exec(new URL(url).pathname);
+    if (m) {
+      const obj = await this.env.PHOTOS.get(`refs/${m[1]}`);
+      if (obj) {
+        const mime = obj.httpMetadata?.contentType ?? 'image/jpeg';
+        return toDataUrl(new Uint8Array(await obj.arrayBuffer()), mime);
+      }
+    }
+    return fetchReferenceUrl(url);
+  }
+
+  /** The AI judging brief for a challenge's reference photo, generated once and stored. */
+  private getProfile(challenge: Challenge): Promise<ReferenceProfile> {
+    const row = this.sql
+      .exec('SELECT reference_url, profile_json FROM reference_profiles WHERE challenge_id = ?', challenge.id)
+      .toArray()[0] as { reference_url: string; profile_json: string } | undefined;
+    if (row && row.reference_url === challenge.referenceImage) {
+      return Promise.resolve(JSON.parse(row.profile_json) as ReferenceProfile);
+    }
+    const existing = this.profileInFlight.get(challenge.id);
+    if (existing) return existing;
+    const p = profileReference(challenge, this.judgeConfig())
+      .then((profile) => {
+        this.sql.exec(
+          'INSERT OR REPLACE INTO reference_profiles (challenge_id, reference_url, profile_json, created_at) VALUES (?, ?, ?, ?)',
+          challenge.id,
+          challenge.referenceImage ?? '',
+          JSON.stringify(profile),
+          Date.now(),
+        );
+        return profile;
+      })
+      .finally(() => this.profileInFlight.delete(challenge.id));
+    this.profileInFlight.set(challenge.id, p);
+    return p;
+  }
+
+  private hostChallenges(game: GameRow): HostChallenge[] {
+    const profiles = new Map(
+      (this.sql.exec('SELECT challenge_id, profile_json FROM reference_profiles').toArray() as {
+        challenge_id: string;
+        profile_json: string;
+      }[]).map((r) => [r.challenge_id, JSON.parse(r.profile_json) as ReferenceProfile]),
+    );
+    return this.challenges(game).map((c) => ({ ...c, referenceProfile: profiles.get(c.id) ?? null }));
   }
 
   private async ensureAlarm(): Promise<void> {
@@ -756,5 +838,6 @@ function toHostSubmission(r: SubmissionRow & { nickname: string }): HostSubmissi
     submittedAt: r.submitted_at,
     hasPhoto: r.photo_key !== null,
     overridden: r.overridden === 1,
+    ai: r.ai_json ? JSON.parse(r.ai_json) : null,
   };
 }

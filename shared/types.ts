@@ -58,6 +58,24 @@ export type GameState = {
   role: 'host' | 'player';
 };
 
+/** Judging brief the AI writes once from a challenge's reference photo. */
+export type ReferenceProfile = {
+  subject: string;
+  identifyingFeatures: string[];
+  contextFeatures: string[];
+  expectedVariation: string;
+  lookalikes: string;
+};
+
+// GET /games/:code/challenges  (host only): full challenges plus the AI brief once generated
+export type HostChallenge = Challenge & { referenceProfile: ReferenceProfile | null };
+export type HostChallengesResponse = { challenges: HostChallenge[] };
+
+// PUT /references  (Authorization: Bearer <HOST_SETUP_SECRET>, body = raw image bytes, Content-Type image/*)
+// Stores a reference photo in the backend; use the returned URL as Challenge.referenceImage.
+// GET /references/:name is public so players can see the reference photo.
+export type UploadReferenceResponse = { url: string };
+
 // POST /games/:code/extend
 export type ExtendRequest = { seconds: number };
 
@@ -106,6 +124,12 @@ export type HostSubmission = {
   hasPhoto: boolean;
   /** True once the host has set the score by hand. */
   overridden: boolean;
+  /** AI comparison against the reference photo, when there was one. */
+  ai: {
+    sameSubject: boolean | null;
+    matchingFeatures: string[];
+    conflictingFeatures: string[];
+  } | null;
 };
 export type HostSubmissionsResponse = { submissions: HostSubmission[] };
 

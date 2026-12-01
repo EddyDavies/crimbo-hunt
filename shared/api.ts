@@ -4,12 +4,14 @@ import type {
   CreateGameRequest,
   CreateGameResponse,
   GameState,
+  HostChallengesResponse,
   HostSubmission,
   HostSubmissionsResponse,
   JoinResponse,
   LeaderboardResponse,
   OverrideScoreRequest,
   SubmitResponse,
+  UploadReferenceResponse,
 } from './types';
 
 export class ApiError extends Error {
@@ -34,9 +36,13 @@ export function createApi(baseUrl: string) {
     if (token) headers.Authorization = `Bearer ${token}`;
     let payload: BodyInit | undefined;
     if (body instanceof FormData) payload = body;
-    else if (body !== undefined) {
+    else if (body !== undefined && !(body instanceof Blob)) {
       headers['Content-Type'] = 'application/json';
       payload = JSON.stringify(body);
+    }
+    if (body instanceof Blob) {
+      payload = body;
+      headers['Content-Type'] = body.type;
     }
     const res = await fetch(root + path, { method, headers, body: payload });
     if (!res.ok) {
@@ -54,6 +60,12 @@ export function createApi(baseUrl: string) {
   return {
     createGame: (setupSecret: string, req: CreateGameRequest) =>
       call<CreateGameResponse>('POST', '/games', setupSecret, req),
+    /** Upload a reference photo (setup secret); use the returned url as Challenge.referenceImage. */
+    uploadReference: (setupSecret: string, image: Blob) =>
+      call<UploadReferenceResponse>('PUT', '/references', setupSecret, image),
+    /** Host only: full challenges including the AI-written judging brief for each reference photo. */
+    hostChallenges: (code: string, hostToken: string) =>
+      call<HostChallengesResponse>('GET', `${g(code)}/challenges`, hostToken),
     join: (code: string, nickname: string) =>
       call<JoinResponse>('POST', `${g(code)}/join`, null, { nickname }),
     state: (code: string, token: string) => call<GameState>('GET', `${g(code)}/state`, token),
