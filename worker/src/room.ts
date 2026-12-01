@@ -21,7 +21,7 @@ const START_DELAY_MS = 3_000;
 const MAX_PLAYERS = 200;
 const MAX_PHOTO_BYTES = 1_048_576;
 const PHOTO_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
-const MAX_AI_CONCURRENCY = 4;
+const MAX_AI_CONCURRENCY = 8;
 const MAX_AI_ATTEMPTS = 3;
 const AI_LEASE_MS = 90_000;
 const ALARM_RETRY_MS = 15_000;
@@ -86,9 +86,8 @@ function normalizeAnswer(s: string): string {
     .toLowerCase()
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9 ]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+    // Keep only letters and digits, so "90 N", "90°N" and "90n" all match.
+    .replace(/[^a-z0-9]+/g, '');
 }
 
 function str(v: unknown, field: string, min: number, max: number): string {
