@@ -6,7 +6,7 @@ Build a mobile multiplayer Christmas scavenger hunt in a three-hour hackathon wi
 ## Architecture
 - Tiiny Host hosts all player and host HTML, CSS, JavaScript and reference images. Confirm external backend services are permitted by the hackathon rules.
 - Vite + TypeScript, two entry pages (`index.html`, `host.html`), relative asset paths (`base: './'`).
-- Cloudflare Worker (Hono optional), one SQLite-backed Durable Object per room, R2 for private photo storage, OpenRouter vision model (default anthropic/claude-haiku-5.5) for judging. No Supabase, D1 or external auth provider.
+- Cloudflare Worker (Hono optional), one SQLite-backed Durable Object per room, R2 for private photo storage, OpenRouter vision model (default google/gemini-3.5-flash-lite) for judging. No Supabase, D1 or external auth provider.
 - REST polling: 1–2 seconds in lobby, 3–5 seconds during play; local countdown from authoritative server timestamps. WebSockets optional.
 - Player and host bearer tokens issued by backend, stored locally; host creation protected by a setup secret. Never ship secrets in frontend.
 - AI judging is nonblocking: persist evidence and pending status, acknowledge immediately, then judge using Worker `waitUntil` and retry pending/failed jobs on a Durable Object alarm. Idempotent score writes. Queue is optional. Do not hold a database transaction across network calls.

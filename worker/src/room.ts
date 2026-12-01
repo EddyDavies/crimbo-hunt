@@ -765,7 +765,7 @@ export class GameRoom extends DurableObject<Env> {
   private judgeConfig(): JudgeConfig {
     return {
       apiKey: this.env.OPENROUTER_API_KEY,
-      model: this.game()?.ai_model || this.env.AI_MODEL || 'anthropic/claude-haiku-5.5',
+      model: this.game()?.ai_model || this.env.AI_MODEL || 'google/gemini-3.5-flash-lite',
       mode: this.env.AI_MODE || 'live',
       loadReference: (url) => this.loadReference(url),
     };

@@ -3,7 +3,7 @@
 Read `PLAN.md` first; implement its API contract. Own `worker/`, `shared/types.ts`, `shared/api.ts`. Coordinate contract changes with both frontend owners. Target a three-hour prototype; prioritize state/auth/submission correctness over infrastructure extras.
 
 ## Stack
-Cloudflare Worker, optional Hono, SQLite-backed Durable Object per room, R2 private bucket, OpenRouter vision model (AI_MODEL var, default anthropic/claude-haiku-5.5). REST polling, no WebSockets or separate database required. Use Wrangler. No frontend hosting on Cloudflare.
+Cloudflare Worker, optional Hono, SQLite-backed Durable Object per room, R2 private bucket, OpenRouter vision model (AI_MODEL var, default google/gemini-3.5-flash-lite). REST polling, no WebSockets or separate database required. Use Wrangler. No frontend hosting on Cloudflare.
 
 ## Implement in order
 1. Create Worker and Durable Object class. Route normalized room codes via `idFromName`. Room creation must detect collisions; generate random host/player tokens, hash tokens in storage where practical. Protect room creation with setup secret; check authorization on every route. Configure exact Tiiny and dev CORS origins and preflight.
