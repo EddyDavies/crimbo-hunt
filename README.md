@@ -1,6 +1,6 @@
 # crimbo-hunt
 
-Christmas photo scavenger hunt. The API is a Cloudflare Worker (`worker/`) with one Durable Object per game and photos in R2; shared types live in `shared/`. Plans are in `plans/`.
+Christmas photo scavenger hunt. The player and host pages are a Vite app (`frontend/`); the API is a Cloudflare Worker (`worker/`) with one Durable Object per game and photos in R2; shared types live in `shared/`. Plans are in `plans/`.
 
 ## Setup
 
@@ -10,7 +10,10 @@ Needs Node and pnpm (`corepack enable`).
 pnpm install
 cp worker/.dev.vars.example worker/.dev.vars   # then fill in real values (ask Eddy)
 pnpm dev:worker                                 # wrangler dev on http://localhost:8787
+pnpm --filter frontend dev                      # Vite dev server for the player and host pages
 ```
+
+Frontend env settings are described in `frontend/env.example`. `pnpm --filter frontend zip` builds the static upload `christmas-hunt.zip`.
 
 `worker/.dev.vars` is gitignored. With `AI_MODE=mock` no AI key is needed; set `AI_MODE=live` and `OPENROUTER_API_KEY` to judge photos for real.
 
