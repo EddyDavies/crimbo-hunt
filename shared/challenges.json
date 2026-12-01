@@ -1,0 +1,114 @@
+{
+  "_notes": [
+    "Crimbo Hunt: one 2-minute round, 8 tasks (5 typed answers, 3 photos). Each task: 80 quality + up to 20 speed points.",
+    "Order matters: photo tasks come first so AI judging starts early and finishes inside the 3-minute pitch. Players should see tasks in this order (do not shuffle).",
+    "Text tasks: compare normalise(answer) against normalise(each acceptedAnswers entry). normalise = lowercase, strip everything except a-z and 0-9.",
+    "acceptedAnswers and match are additions to the shared contract (expectedAnswer kept for compatibility). Strip acceptedAnswers, expectedAnswer and rubric from player-facing state.",
+    "Tree and hat referenceImage are paths relative to the Tiiny site. The host page turns them into absolute HTTPS URLs at game creation, and drops a reference image that fails to load so the AI judges on the rubric alone.",
+    "expectedAnswer holds every accepted answer joined with | because the Worker reads alternatives from expectedAnswer and ignores acceptedAnswers."
+  ],
+  "durationSeconds": 120,
+  "challenges": [
+    {
+      "id": "office-tree",
+      "title": "O Christmas Tree",
+      "description": "Find the office Christmas tree and take a photo of it.",
+      "type": "photo",
+      "judging": "ai",
+      "rubric": "Award quality 0-80. Full marks: a decorated Christmas tree is clearly visible, fills a good part of the frame and is in focus. If a reference image is provided, the tree should plausibly be the same tree (size, decorations, setting); deduct heavily if it clearly is not. Score 0 if there is no Christmas tree, or it is a photo of a screen or an internet image.",
+      "maxPoints": 100,
+      "referenceImage": "images/tree.jpg"
+    },
+    {
+      "id": "whiteboard-doodle",
+      "title": "Whiteboard Artist",
+      "description": "Draw something Christmassy on the whiteboard and take a photo of your drawing.",
+      "type": "photo",
+      "judging": "ai",
+      "rubric": "Award quality 0-80. Full marks: a hand-drawn doodle on a whiteboard that is clearly Christmas-themed (e.g. tree, snowman, Santa, present, reindeer, star) and recognisable. 40-60: hand-drawn and festive but hard to recognise. Deduct if the drawing is tiny or blurry. Score 0 if it is not hand-drawn on a board or paper, not Christmas-themed, or is a screen/internet image.",
+      "maxPoints": 100
+    },
+    {
+      "id": "christmas-hat",
+      "title": "Hat Trick",
+      "description": "Somewhere in the office is a Christmas hat. Find it and take a photo of it.",
+      "type": "photo",
+      "judging": "ai",
+      "rubric": "Award quality 0-80. Full marks: a Christmas/Santa hat is clearly visible and in focus. If a reference image is provided, the hat should plausibly be the same hat (colour, style, setting); deduct heavily if it clearly is not. Score 0 if there is no Christmas hat, or it is a photo of a screen or an internet image.",
+      "maxPoints": 100,
+      "referenceImage": "images/hat.jpg"
+    },
+    {
+      "id": "twelve-days-maths",
+      "title": "True Love Overspent",
+      "description": "Add up every gift given over all twelve days of 'The Twelve Days of Christmas' (repeats included). How many gifts in total?",
+      "type": "text",
+      "judging": "exact",
+      "match": "exact",
+      "expectedAnswer": "364",
+      "acceptedAnswers": [
+        "364"
+      ],
+      "maxPoints": 100
+    },
+    {
+      "id": "reindeer-count",
+      "title": "Sleigh Team",
+      "description": "How many reindeer pull Santa's sleigh, including Rudolph?",
+      "type": "text",
+      "judging": "exact",
+      "match": "exact",
+      "expectedAnswer": "9|nine",
+      "acceptedAnswers": [
+        "9",
+        "nine"
+      ],
+      "maxPoints": 100
+    },
+    {
+      "id": "north-pole",
+      "title": "Find the Pole",
+      "description": "What is the latitude of the North Pole, in degrees?",
+      "type": "text",
+      "judging": "exact",
+      "match": "exact",
+      "expectedAnswer": "90|90n|90north|90degreesnorth|90degrees|900000",
+      "acceptedAnswers": [
+        "90",
+        "90n",
+        "90north",
+        "90degreesnorth",
+        "90degrees",
+        "900000"
+      ],
+      "maxPoints": 100
+    },
+    {
+      "id": "trafalgar-tree",
+      "title": "A Gift from Abroad",
+      "description": "Which country sends London a giant Christmas tree for Trafalgar Square every year?",
+      "type": "text",
+      "judging": "exact",
+      "match": "exact",
+      "expectedAnswer": "norway|norge",
+      "acceptedAnswers": [
+        "norway",
+        "norge"
+      ],
+      "maxPoints": 100
+    },
+    {
+      "id": "grinch-dog",
+      "title": "Who's a Good Boy?",
+      "description": "What is the name of the Grinch's dog?",
+      "type": "text",
+      "judging": "exact",
+      "match": "exact",
+      "expectedAnswer": "max",
+      "acceptedAnswers": [
+        "max"
+      ],
+      "maxPoints": 100
+    }
+  ]
+}

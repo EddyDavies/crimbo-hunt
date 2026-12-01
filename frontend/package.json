@@ -1,0 +1,20 @@
+{
+  "name": "frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "zip": "pnpm build && cd dist && rm -f ../../christmas-hunt.zip && zip -r ../../christmas-hunt.zip ."
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@types/qrcode": "^1.5.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.0.0"
+  }
+}

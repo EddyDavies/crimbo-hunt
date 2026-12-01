@@ -5,6 +5,9 @@
   "packageManager": "pnpm@10.29.3",
   "scripts": {
     "typecheck": "pnpm -r typecheck",
-    "dev:worker": "pnpm --filter worker dev"
+    "dev:worker": "pnpm --filter worker dev",
+    "dev:frontend": "pnpm --filter frontend dev",
+    "build:frontend": "pnpm --filter frontend build",
+    "zip:frontend": "pnpm --filter frontend zip"
   }
 }
