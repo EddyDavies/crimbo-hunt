@@ -1,17 +1,26 @@
-// Live AI judge test: one "find this exact tree" challenge, one player per evidence photo.
-//   HOST_SETUP_SECRET=... node scripts/judge-test.ts <apiBase> <referenceUrl|reference.jpg> <label=photo.jpg> ...
+// Live AI judge test: one "find this exact thing" challenge, one player per evidence photo,
+// optionally repeated per model to compare accuracy and speed.
+//   HOST_SETUP_SECRET=... node scripts/judge-test.ts <apiBase> <referenceUrl|reference.jpg> [--models a,b] <label=photo.jpg> ...
 // A local reference file is uploaded with PUT /api/references first.
-// Prints each verdict (valid / quality / score / reason). Costs one model call per photo.
+// Costs one brief plus one judgement per photo, per model.
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 
-const [base, referenceArg, ...cases] = process.argv.slice(2);
+const args = process.argv.slice(2);
+let models: (string | undefined)[] = [undefined];
+const mi = args.indexOf('--models');
+if (mi >= 0) {
+  models = args[mi + 1].split(',').filter(Boolean);
+  args.splice(mi, 2);
+}
+const [base, referenceArg, ...cases] = args;
 const SECRET = process.env.HOST_SETUP_SECRET;
 if (!base || !referenceArg || !cases.length || !SECRET) {
-  console.error('usage: HOST_SETUP_SECRET=... node scripts/judge-test.ts <apiBase> <referenceUrl> <label=photo.jpg> ...');
+  console.error('usage: HOST_SETUP_SECRET=... node scripts/judge-test.ts <apiBase> <reference> [--models a,b] <label=photo.jpg> ...');
   process.exit(2);
 }
 const api = base.replace(/\/+$/, '') + '/api';
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function call(method: string, path: string, token: string, body?: unknown) {
   const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
@@ -28,7 +37,7 @@ async function call(method: string, path: string, token: string, body?: unknown)
 }
 
 let referenceImage = referenceArg;
-if (!/^https:\/\//.test(referenceArg)) {
+if (!/^https?:\/\//.test(referenceArg)) {
   const res = await fetch(`${api}/references`, {
     method: 'PUT',
     headers: { Authorization: `Bearer ${SECRET}`, 'Content-Type': 'image/jpeg' },
@@ -41,7 +50,7 @@ if (!/^https:\/\//.test(referenceArg)) {
 }
 
 const challenge = {
-  id: 'tree',
+  id: 'target',
   title: 'Find the Christmas tree',
   description: 'Find this exact Christmas tree and take a photo of it.',
   type: 'photo',
@@ -50,39 +59,67 @@ const challenge = {
   maxPoints: 100,
 };
 
-const { code, hostToken } = await call('POST', '/games', SECRET, { durationSeconds: 300, challenges: [challenge] });
-const g = `/games/${code}`;
-const players: { label: string; file: string; token: string }[] = [];
-for (const c of cases) {
+const evidence = cases.map((c) => {
   const [label, file] = c.includes('=') ? c.split('=') : [basename(c), c];
-  const { playerToken } = await call('POST', `${g}/join`, 'none', { nickname: label.slice(0, 24) });
-  players.push({ label, file, token: playerToken });
-}
-await call('POST', `${g}/start`, hostToken);
-await new Promise((r) => setTimeout(r, 3_500));
+  return { label, bytes: readFileSync(file) };
+});
 
-for (const p of players) {
-  const form = new FormData();
-  form.set('challengeId', 'tree');
-  form.set('requestId', crypto.randomUUID());
-  form.set('photo', new Blob([readFileSync(p.file)], { type: 'image/jpeg' }), 'photo.jpg');
-  const r = await call('POST', `${g}/submissions`, p.token, form);
-  console.log(`submitted ${p.label}: ${r.status}`);
+async function runModel(model: string | undefined) {
+  const { code, hostToken } = await call('POST', '/games', SECRET!, {
+    durationSeconds: 300,
+    challenges: [challenge],
+    ...(model ? { aiModel: model } : {}),
+  });
+  const g = `/games/${code}`;
+  const players = [];
+  for (const e of evidence) {
+    const { playerToken } = await call('POST', `${g}/join`, 'none', { nickname: e.label.slice(0, 24) });
+    players.push({ ...e, token: playerToken });
+  }
+  await call('POST', `${g}/start`, hostToken);
+  // Wait for the brief (written at start) so judgement timings exclude it.
+  const briefStart = Date.now();
+  let profile: any = null;
+  while (!profile && Date.now() - briefStart < 90_000) {
+    await sleep(300);
+    profile = (await call('GET', `${g}/challenges`, hostToken)).challenges[0].referenceProfile;
+  }
+  await sleep(Math.max(0, 3_200 - (Date.now() - briefStart)));
+
+  const sentAt = new Map<string, number>();
+  await Promise.all(
+    players.map(async (p) => {
+      const form = new FormData();
+      form.set('challengeId', 'target');
+      form.set('requestId', crypto.randomUUID());
+      form.set('photo', new Blob([p.bytes], { type: 'image/jpeg' }), 'photo.jpg');
+      sentAt.set(p.label, Date.now());
+      await call('POST', `${g}/submissions`, p.token, form);
+    }),
+  );
+  const doneAt = new Map<string, number>();
+  let subs: any[] = [];
+  const deadline = Date.now() + 120_000;
+  while (Date.now() < deadline) {
+    subs = (await call('GET', `${g}/submissions`, hostToken)).submissions;
+    for (const s of subs) if (s.status !== 'pending' && !doneAt.has(s.nickname)) doneAt.set(s.nickname, Date.now());
+    if (subs.every((s) => s.status !== 'pending')) break;
+    await sleep(250);
+  }
+  await call('POST', `${g}/end`, hostToken).catch(() => {});
+  return { model: model ?? '(Worker default)', code, profile, subs, sentAt, doneAt };
 }
 
-const deadline = Date.now() + 120_000;
-let subs: any[] = [];
-while (Date.now() < deadline) {
-  subs = (await call('GET', `${g}/submissions`, hostToken)).submissions;
-  if (subs.every((s) => s.status !== 'pending')) break;
-  await new Promise((r) => setTimeout(r, 2_000));
+const results = await Promise.all(models.map(runModel));
+for (const r of results) {
+  console.log(`\n=== ${r.model}  (room ${r.code})`);
+  console.log(`brief written in ${r.profile?.generationMs ?? '?'} ms:`, JSON.stringify(r.profile, null, 2));
+  for (const s of r.subs) {
+    const wall = (r.doneAt.get(s.nickname) ?? NaN) - (r.sentAt.get(s.nickname) ?? NaN);
+    const verdict = s.status === 'scored' ? (s.ai?.sameSubject ? 'SAME' : 'DIFFERENT') : s.status.toUpperCase();
+    console.log(
+      `${s.nickname.padEnd(16)} ${verdict.padEnd(9)} q=${String(s.quality).padEnd(3)} judge=${String(s.ai?.judgeMs ?? '?').padStart(5)}ms wall=${String(wall).padStart(5)}ms  ${s.reason}`,
+    );
+    if (s.ai?.conflictingFeatures?.length) console.log(`${' '.repeat(18)}conflicts: ${s.ai.conflictingFeatures.join('; ')}`);
+  }
 }
-console.log(`\nroom ${code}`);
-const { challenges } = await call('GET', `${g}/challenges`, hostToken);
-console.log('\nAI judging brief:', JSON.stringify(challenges[0].referenceProfile, null, 2));
-console.log('');
-for (const s of subs) {
-  console.log(`${s.nickname.padEnd(14)} ${s.status.padEnd(8)} quality=${String(s.quality).padEnd(4)} score=${String(s.score).padEnd(4)} same=${s.ai?.sameSubject} ${s.reason}`);
-  if (s.ai) console.log(`   matched: ${s.ai.matchingFeatures.join('; ')}\n   conflicts: ${s.ai.conflictingFeatures.join('; ') || 'none'}`);
-}
-await call('POST', `${g}/end`, hostToken).catch(() => {});
