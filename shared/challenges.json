@@ -1,0 +1,113 @@
+[
+  {
+    "id": "rudolph",
+    "title": "Find Rudolph",
+    "description": "Find this exact decoration somewhere in the venue and photograph it.",
+    "type": "photo",
+    "judging": "ai",
+    "referenceImage": "images/rudolph.jpg",
+    "rubric": "Is this the same physical decoration as the reference? Check object identity and distinctive details first, then angle and composition. A different reindeer or a photo of a screen is invalid (quality 0).",
+    "maxPoints": 100
+  },
+  {
+    "id": "detective",
+    "title": "Christmas detective",
+    "description": "This is a close up crop of something in the room. Find the whole object and photograph it.",
+    "type": "photo",
+    "judging": "ai",
+    "referenceImage": "images/detective.jpg",
+    "rubric": "The reference is a tight crop. The submission must show the same object, ideally in full. Score identity first, then how clearly the whole object is shown. Wrong object is invalid.",
+    "maxPoints": 100
+  },
+  {
+    "id": "elf-pose",
+    "title": "Elf on the shelf",
+    "description": "Recreate this elf's pose as closely as you can. Get a teammate to take the photo.",
+    "type": "photo",
+    "judging": "ai",
+    "referenceImage": "images/elf.jpg",
+    "rubric": "Compare body pose to the reference: arm, leg and head positions. Score pose similarity; bonus for props or setting. No person visible is invalid. Do not comment on appearance.",
+    "maxPoints": 100
+  },
+  {
+    "id": "twins",
+    "title": "Festive twins",
+    "description": "Photograph two people (with their OK) wearing matching colours.",
+    "type": "photo",
+    "judging": "ai",
+    "rubric": "Two people must be visible. Score how closely the visible clothing colours match, and festiveness. Judge only clothing colours; never comment on bodies, faces or any personal characteristics. Fewer than two people is invalid.",
+    "maxPoints": 100
+  },
+  {
+    "id": "snowman",
+    "title": "DIY snowman",
+    "description": "Arrange three everyday, non festive objects into a snowman and photograph it.",
+    "type": "photo",
+    "judging": "ai",
+    "rubric": "Three or more ordinary objects stacked or arranged to read as a snowman. Score how recognisable the snowman is and how creative the objects are. Actual snowman decorations or toys are invalid.",
+    "maxPoints": 100
+  },
+  {
+    "id": "grinch",
+    "title": "The Grinch",
+    "description": "Take your best Grinch face selfie: maximum festive grumpiness.",
+    "type": "photo",
+    "judging": "ai",
+    "rubric": "Score the theatrical grumpy or mischievous expression and any green or festive props. Judge only the performance; never comment on appearance, age, gender or other personal characteristics. No face visible is invalid.",
+    "maxPoints": 100
+  },
+  {
+    "id": "worst-present",
+    "title": "Worst present",
+    "description": "Screenshot the funniest real gift you can find for sale online.",
+    "type": "photo",
+    "judging": "ai",
+    "rubric": "Must be a screenshot of a product listing. Score how funny, absurd or useless the gift is as a present. Not a product, or offensive content, is invalid.",
+    "maxPoints": 100
+  },
+  {
+    "id": "dance",
+    "title": "Christmas dance",
+    "description": "Perform a festive dance for the host, then snap your final pose.",
+    "type": "photo",
+    "judging": "manual",
+    "rubric": "Host scores the dance in person. The photo is only a reminder of who danced.",
+    "maxPoints": 100
+  },
+  {
+    "id": "shopping-list",
+    "title": "Santa's shopping list",
+    "description": "Get a pen, a mug and something red into one photo.",
+    "type": "photo",
+    "judging": "ai",
+    "rubric": "Check for three items in a single photo: a pen, a mug, and something clearly red. Roughly 25 quality points per item present, the rest for composition. Fewer than two items is invalid.",
+    "maxPoints": 100
+  },
+  {
+    "id": "reindeer-trivia",
+    "title": "Reindeer trivia",
+    "description": "Which of Santa's reindeer has a name meaning lightning?",
+    "type": "text",
+    "judging": "exact",
+    "expectedAnswer": "Blitzen",
+    "maxPoints": 100
+  },
+  {
+    "id": "secret-snowflake",
+    "title": "Secret snowflake",
+    "description": "A paper snowflake with a code is hidden in the room. Find it and type the code.",
+    "type": "text",
+    "judging": "exact",
+    "expectedAnswer": "FROSTY42",
+    "maxPoints": 100
+  },
+  {
+    "id": "mini-tree",
+    "title": "Christmas tree",
+    "description": "Build a mini Christmas tree from things around you and photograph it.",
+    "type": "photo",
+    "judging": "ai",
+    "rubric": "Score how clearly the arrangement reads as a Christmas tree (triangular shape, a star or topper, decorations) and how inventive the materials are. A real or toy Christmas tree is invalid.",
+    "maxPoints": 100
+  }
+]
