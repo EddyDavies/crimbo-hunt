@@ -78,7 +78,7 @@ function tick(g: MockGame) {
         g.submissions.push({
           id: rid(), playerId: p.id, nickname: p.nickname, challengeId: c.id,
           status: 'pending', score: null, quality: null, reason: null,
-          answer: c.type === 'text' ? (Math.random() < 0.6 ? c.expectedAnswer ?? 'yes' : 'Donner') : null,
+          answer: c.type === 'text' ? (Math.random() < 0.7 ? (c.expectedAnswer ?? 'yes').split('|')[0] : 'no idea') : null,
           submittedAt: now, hasPhoto: c.type === 'photo', overridden: false,
         });
     }
@@ -87,7 +87,8 @@ function tick(g: MockGame) {
       const c = g.challenges.find((x) => x.id === s.challengeId)!;
       if (c.judging === 'manual') { s.status = 'review'; continue; }
       if (c.judging === 'exact') {
-        const ok = (s.answer ?? '').trim().toLowerCase() === (c.expectedAnswer ?? '').toLowerCase();
+        const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const ok = (c.expectedAnswer ?? '').split('|').map(norm).includes(norm(s.answer ?? ''));
         s.quality = ok ? 80 : 0;
       } else if (Math.random() < 0.08) { s.status = 'failed'; s.reason = 'AI judge timed out'; continue; }
       else s.quality = Math.random() < 0.15 ? 0 : 40 + Math.floor(Math.random() * 41);

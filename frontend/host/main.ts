@@ -30,11 +30,26 @@ function playerUrl(code: string) {
 }
 
 /** Challenge JSON uses paths relative to the site; the AI judge needs absolute HTTPS URLs. */
-function resolveChallenges(list: Challenge[]): Challenge[] {
-  return list.map((c) =>
-    c.referenceImage ? { ...c, referenceImage: new URL(c.referenceImage, location.href).href } : c,
-  );
+/** Reference images that failed to load in the setup preview are left out, so the AI judges on the rubric alone. */
+const missingRefs = new Set<string>();
+function resolveChallenges(list: PackChallenge[]): Challenge[] {
+  return list.map(({ acceptedAnswers, match: _m, ...c }) => {
+    const out: Challenge = { ...c };
+    // The Worker reads alternatives from expectedAnswer separated by |.
+    if (acceptedAnswers?.length) out.expectedAnswer = acceptedAnswers.join('|');
+    if (c.referenceImage) {
+      if (missingRefs.has(c.id)) delete out.referenceImage;
+      else out.referenceImage = new URL(c.referenceImage, location.href).href;
+    }
+    return out;
+  });
 }
+
+/** Pack file format: { durationSeconds, challenges } (photo tasks first), or a bare array. */
+type PackChallenge = Challenge & { acceptedAnswers?: string[]; match?: string };
+const pack = challengePack as unknown as { durationSeconds?: number; challenges: PackChallenge[] } | PackChallenge[];
+const packChallenges: PackChallenge[] = Array.isArray(pack) ? pack : pack.challenges;
+const packMinutes = Array.isArray(pack) || !pack.durationSeconds ? 10 : pack.durationSeconds / 60;
 
 // ---------- helpers ----------
 const app = document.getElementById('app')!;
@@ -75,7 +90,7 @@ function armConfirm(btn: HTMLButtonElement, label: string, action: () => void) {
 // ---------- setup screen ----------
 function renderSetup() {
   stopPolling();
-  const challenges = challengePack as Challenge[];
+  const challenges = packChallenges;
   app.innerHTML = `
     <h1><span class="brand">Crimbo Hunt</span> · Host</h1>
     ${useMock ? `<p class="warn">Mock mode: no backend. ${API_BASE ? '' : 'Set VITE_API_BASE to use the real API.'}</p>` : ''}
@@ -83,7 +98,7 @@ function renderSetup() {
       <div class="card">
         <h2>New game</h2>
         <label for="duration">Duration (minutes)</label>
-        <input id="duration" type="number" min="1" max="120" value="10" />
+        <input id="duration" type="number" min="1" max="120" step="0.5" value="${packMinutes}" />
         <label for="secret">Setup secret</label>
         <input id="secret" type="password" autocomplete="off" placeholder="${useMock ? 'anything works in mock mode' : 'HOST_SETUP_SECRET'}" />
         <p class="muted">Kept only in this tab's session storage, never in the build.</p>
@@ -119,6 +134,7 @@ function renderSetup() {
   app.querySelectorAll<HTMLImageElement>('img[data-ref]').forEach((img) =>
     img.addEventListener('error', () => {
       img.hidden = true;
+      missingRefs.add(img.dataset.ref!);
       $(`[data-missing="${img.dataset.ref}"]`)!.hidden = false;
     }),
   );
@@ -253,7 +269,7 @@ function renderShell() {
         <div class="card">
           <div class="row spread"><h2><span id="player-count">0</span> players in the lobby</h2>
             <button class="big" data-action id="start">Start game</button></div>
-          <p class="muted">${s.challenges.length} challenges · ${Math.round(s.durationSeconds / 60)} minute${Math.round(s.durationSeconds / 60) === 1 ? '' : 's'}. Players see challenges when you start.</p>
+          <p class="muted">${s.challenges.length} challenges · ${Math.round(s.durationSeconds / 60)} minute${Math.round(s.durationSeconds / 60) === 1 ? '' : 's'}. Players see challenges when you start, photo tasks first.</p>
           <div class="players" id="players"></div>
         </div>
       </div>`;

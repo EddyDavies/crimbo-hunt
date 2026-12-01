@@ -1,113 +1,114 @@
-[
-  {
-    "id": "rudolph",
-    "title": "Find Rudolph",
-    "description": "Find this exact decoration somewhere in the venue and photograph it.",
-    "type": "photo",
-    "judging": "ai",
-    "referenceImage": "images/rudolph.jpg",
-    "rubric": "Is this the same physical decoration as the reference? Check object identity and distinctive details first, then angle and composition. A different reindeer or a photo of a screen is invalid (quality 0).",
-    "maxPoints": 100
-  },
-  {
-    "id": "detective",
-    "title": "Christmas detective",
-    "description": "This is a close up crop of something in the room. Find the whole object and photograph it.",
-    "type": "photo",
-    "judging": "ai",
-    "referenceImage": "images/detective.jpg",
-    "rubric": "The reference is a tight crop. The submission must show the same object, ideally in full. Score identity first, then how clearly the whole object is shown. Wrong object is invalid.",
-    "maxPoints": 100
-  },
-  {
-    "id": "elf-pose",
-    "title": "Elf on the shelf",
-    "description": "Recreate this elf's pose as closely as you can. Get a teammate to take the photo.",
-    "type": "photo",
-    "judging": "ai",
-    "referenceImage": "images/elf.jpg",
-    "rubric": "Compare body pose to the reference: arm, leg and head positions. Score pose similarity; bonus for props or setting. No person visible is invalid. Do not comment on appearance.",
-    "maxPoints": 100
-  },
-  {
-    "id": "twins",
-    "title": "Festive twins",
-    "description": "Photograph two people (with their OK) wearing matching colours.",
-    "type": "photo",
-    "judging": "ai",
-    "rubric": "Two people must be visible. Score how closely the visible clothing colours match, and festiveness. Judge only clothing colours; never comment on bodies, faces or any personal characteristics. Fewer than two people is invalid.",
-    "maxPoints": 100
-  },
-  {
-    "id": "snowman",
-    "title": "DIY snowman",
-    "description": "Arrange three everyday, non festive objects into a snowman and photograph it.",
-    "type": "photo",
-    "judging": "ai",
-    "rubric": "Three or more ordinary objects stacked or arranged to read as a snowman. Score how recognisable the snowman is and how creative the objects are. Actual snowman decorations or toys are invalid.",
-    "maxPoints": 100
-  },
-  {
-    "id": "grinch",
-    "title": "The Grinch",
-    "description": "Take your best Grinch face selfie: maximum festive grumpiness.",
-    "type": "photo",
-    "judging": "ai",
-    "rubric": "Score the theatrical grumpy or mischievous expression and any green or festive props. Judge only the performance; never comment on appearance, age, gender or other personal characteristics. No face visible is invalid.",
-    "maxPoints": 100
-  },
-  {
-    "id": "worst-present",
-    "title": "Worst present",
-    "description": "Screenshot the funniest real gift you can find for sale online.",
-    "type": "photo",
-    "judging": "ai",
-    "rubric": "Must be a screenshot of a product listing. Score how funny, absurd or useless the gift is as a present. Not a product, or offensive content, is invalid.",
-    "maxPoints": 100
-  },
-  {
-    "id": "dance",
-    "title": "Christmas dance",
-    "description": "Perform a festive dance for the host, then snap your final pose.",
-    "type": "photo",
-    "judging": "manual",
-    "rubric": "Host scores the dance in person. The photo is only a reminder of who danced.",
-    "maxPoints": 100
-  },
-  {
-    "id": "shopping-list",
-    "title": "Santa's shopping list",
-    "description": "Get a pen, a mug and something red into one photo.",
-    "type": "photo",
-    "judging": "ai",
-    "rubric": "Check for three items in a single photo: a pen, a mug, and something clearly red. Roughly 25 quality points per item present, the rest for composition. Fewer than two items is invalid.",
-    "maxPoints": 100
-  },
-  {
-    "id": "reindeer-trivia",
-    "title": "Reindeer trivia",
-    "description": "Which of Santa's reindeer has a name meaning lightning?",
-    "type": "text",
-    "judging": "exact",
-    "expectedAnswer": "Blitzen",
-    "maxPoints": 100
-  },
-  {
-    "id": "secret-snowflake",
-    "title": "Secret snowflake",
-    "description": "A paper snowflake with a code is hidden in the room. Find it and type the code.",
-    "type": "text",
-    "judging": "exact",
-    "expectedAnswer": "FROSTY42",
-    "maxPoints": 100
-  },
-  {
-    "id": "mini-tree",
-    "title": "Christmas tree",
-    "description": "Build a mini Christmas tree from things around you and photograph it.",
-    "type": "photo",
-    "judging": "ai",
-    "rubric": "Score how clearly the arrangement reads as a Christmas tree (triangular shape, a star or topper, decorations) and how inventive the materials are. A real or toy Christmas tree is invalid.",
-    "maxPoints": 100
-  }
-]
+{
+  "_notes": [
+    "Crimbo Hunt: one 2-minute round, 8 tasks (5 typed answers, 3 photos). Each task: 80 quality + up to 20 speed points.",
+    "Order matters: photo tasks come first so AI judging starts early and finishes inside the 3-minute pitch. Players should see tasks in this order (do not shuffle).",
+    "Text tasks: compare normalise(answer) against normalise(each acceptedAnswers entry). normalise = lowercase, strip everything except a-z and 0-9.",
+    "acceptedAnswers and match are additions to the shared contract (expectedAnswer kept for compatibility). Strip acceptedAnswers, expectedAnswer and rubric from player-facing state.",
+    "Tree and hat referenceImage are paths relative to the Tiiny site. The host page turns them into absolute HTTPS URLs at game creation, and drops a reference image that fails to load so the AI judges on the rubric alone.",
+    "expectedAnswer holds every accepted answer joined with | because the Worker reads alternatives from expectedAnswer and ignores acceptedAnswers."
+  ],
+  "durationSeconds": 120,
+  "challenges": [
+    {
+      "id": "office-tree",
+      "title": "O Christmas Tree",
+      "description": "Find the office Christmas tree and take a photo of it.",
+      "type": "photo",
+      "judging": "ai",
+      "rubric": "Award quality 0-80. Full marks: a decorated Christmas tree is clearly visible, fills a good part of the frame and is in focus. If a reference image is provided, the tree should plausibly be the same tree (size, decorations, setting); deduct heavily if it clearly is not. Score 0 if there is no Christmas tree, or it is a photo of a screen or an internet image.",
+      "maxPoints": 100,
+      "referenceImage": "images/tree.jpg"
+    },
+    {
+      "id": "whiteboard-doodle",
+      "title": "Whiteboard Artist",
+      "description": "Draw something Christmassy on the whiteboard and take a photo of your drawing.",
+      "type": "photo",
+      "judging": "ai",
+      "rubric": "Award quality 0-80. Full marks: a hand-drawn doodle on a whiteboard that is clearly Christmas-themed (e.g. tree, snowman, Santa, present, reindeer, star) and recognisable. 40-60: hand-drawn and festive but hard to recognise. Deduct if the drawing is tiny or blurry. Score 0 if it is not hand-drawn on a board or paper, not Christmas-themed, or is a screen/internet image.",
+      "maxPoints": 100
+    },
+    {
+      "id": "christmas-hat",
+      "title": "Hat Trick",
+      "description": "Somewhere in the office is a Christmas hat. Find it and take a photo of it.",
+      "type": "photo",
+      "judging": "ai",
+      "rubric": "Award quality 0-80. Full marks: a Christmas/Santa hat is clearly visible and in focus. If a reference image is provided, the hat should plausibly be the same hat (colour, style, setting); deduct heavily if it clearly is not. Score 0 if there is no Christmas hat, or it is a photo of a screen or an internet image.",
+      "maxPoints": 100,
+      "referenceImage": "images/hat.jpg"
+    },
+    {
+      "id": "twelve-days-maths",
+      "title": "True Love Overspent",
+      "description": "Add up every gift given over all twelve days of 'The Twelve Days of Christmas' (repeats included). How many gifts in total?",
+      "type": "text",
+      "judging": "exact",
+      "match": "exact",
+      "expectedAnswer": "364",
+      "acceptedAnswers": [
+        "364"
+      ],
+      "maxPoints": 100
+    },
+    {
+      "id": "reindeer-count",
+      "title": "Sleigh Team",
+      "description": "How many reindeer pull Santa's sleigh, including Rudolph?",
+      "type": "text",
+      "judging": "exact",
+      "match": "exact",
+      "expectedAnswer": "9|nine",
+      "acceptedAnswers": [
+        "9",
+        "nine"
+      ],
+      "maxPoints": 100
+    },
+    {
+      "id": "north-pole",
+      "title": "Find the Pole",
+      "description": "What is the latitude of the North Pole, in degrees?",
+      "type": "text",
+      "judging": "exact",
+      "match": "exact",
+      "expectedAnswer": "90|90n|90north|90degreesnorth|90degrees|900000",
+      "acceptedAnswers": [
+        "90",
+        "90n",
+        "90north",
+        "90degreesnorth",
+        "90degrees",
+        "900000"
+      ],
+      "maxPoints": 100
+    },
+    {
+      "id": "trafalgar-tree",
+      "title": "A Gift from Abroad",
+      "description": "Which country sends London a giant Christmas tree for Trafalgar Square every year?",
+      "type": "text",
+      "judging": "exact",
+      "match": "exact",
+      "expectedAnswer": "norway|norge",
+      "acceptedAnswers": [
+        "norway",
+        "norge"
+      ],
+      "maxPoints": 100
+    },
+    {
+      "id": "grinch-dog",
+      "title": "Who's a Good Boy?",
+      "description": "What is the name of the Grinch's dog?",
+      "type": "text",
+      "judging": "exact",
+      "match": "exact",
+      "expectedAnswer": "max",
+      "acceptedAnswers": [
+        "max"
+      ],
+      "maxPoints": 100
+    }
+  ]
+}
