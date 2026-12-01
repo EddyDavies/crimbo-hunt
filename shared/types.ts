@@ -34,7 +34,12 @@ export type MySubmission = { id: string; challengeId: string; status: Submission
 export type ErrorResponse = { error: string };
 
 // POST /games  (Authorization: Bearer <HOST_SETUP_SECRET>)
-export type CreateGameRequest = { durationSeconds: number; challenges: Challenge[] };
+export type CreateGameRequest = {
+  durationSeconds: number;
+  challenges: Challenge[];
+  /** Optional OpenRouter model id for this game's AI judging (defaults to the Worker's AI_MODEL). */
+  aiModel?: string;
+};
 export type CreateGameResponse = { code: string; hostToken: string };
 
 // POST /games/:code/join
@@ -65,6 +70,8 @@ export type ReferenceProfile = {
   contextFeatures: string[];
   expectedVariation: string;
   lookalikes: string;
+  /** How long the AI took to write the brief. */
+  generationMs?: number;
 };
 
 // GET /games/:code/challenges  (host only): full challenges plus the AI brief once generated
@@ -129,6 +136,9 @@ export type HostSubmission = {
     sameSubject: boolean | null;
     matchingFeatures: string[];
     conflictingFeatures: string[];
+    model?: string;
+    /** Time the AI took to judge this submission. */
+    judgeMs?: number;
   } | null;
 };
 export type HostSubmissionsResponse = { submissions: HostSubmission[] };

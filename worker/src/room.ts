@@ -36,6 +36,7 @@ type GameRow = {
   end_at: number | null;
   host_hash: string;
   challenges_json: string;
+  ai_model: string | null;
 };
 
 type PlayerRow = { id: string; nickname: string };
@@ -214,10 +215,12 @@ export class GameRoom extends DurableObject<Env> {
         created_at INTEGER NOT NULL
       );
     `);
-    try {
-      this.sql.exec('ALTER TABLE submissions ADD COLUMN ai_json TEXT');
-    } catch {
-      // Column already exists.
+    for (const ddl of ['ALTER TABLE submissions ADD COLUMN ai_json TEXT', 'ALTER TABLE game ADD COLUMN ai_model TEXT']) {
+      try {
+        this.sql.exec(ddl);
+      } catch {
+        // Column already exists.
+      }
     }
   }
 
@@ -319,17 +322,20 @@ export class GameRoom extends DurableObject<Env> {
       throw new HttpError(400, 'durationSeconds must be an integer 60-7200');
     }
     const challenges = validateChallenges(body.challenges);
+    const aiModel = optStr(body.aiModel, 'aiModel', 100) ?? null;
+    if (aiModel && !/^[A-Za-z0-9._\/:~-]+$/.test(aiModel)) throw new HttpError(400, 'aiModel has invalid characters');
     const hostToken = randomToken();
     const hostHash = await sha256Hex(hostToken);
     if (this.game()) throw new HttpError(409, 'Room code already in use');
     this.sql.exec(
-      `INSERT INTO game (id, code, status, duration_s, host_hash, challenges_json, created_at)
-       VALUES (1, ?, 'lobby', ?, ?, ?, ?)`,
+      `INSERT INTO game (id, code, status, duration_s, host_hash, challenges_json, created_at, ai_model)
+       VALUES (1, ?, 'lobby', ?, ?, ?, ?, ?)`,
       String(body.code),
       duration,
       hostHash,
       JSON.stringify(challenges),
       Date.now(),
+      aiModel,
     );
     return json({ code: body.code, hostToken });
   }
@@ -711,7 +717,10 @@ export class GameRoom extends DurableObject<Env> {
         photo = { bytes: new Uint8Array(await obj.arrayBuffer()), mime: row.photo_mime ?? 'image/jpeg' };
       }
       const profile = challenge.referenceImage ? await this.getProfile(challenge) : null;
-      const verdict = await judge({ challenge, profile, answer: row.answer, photo }, this.judgeConfig());
+      const cfg = this.judgeConfig();
+      const t0 = Date.now();
+      const verdict = await judge({ challenge, profile, answer: row.answer, photo }, cfg);
+      const judgeMs = Date.now() - t0;
       const score = computeScore({
         valid: verdict.valid,
         quality: verdict.quality,
@@ -731,6 +740,8 @@ export class GameRoom extends DurableObject<Env> {
           sameSubject: verdict.sameSubject,
           matchingFeatures: verdict.matchingFeatures,
           conflictingFeatures: verdict.conflictingFeatures,
+          model: cfg.model,
+          judgeMs,
         }),
         id,
       );
@@ -754,7 +765,7 @@ export class GameRoom extends DurableObject<Env> {
   private judgeConfig(): JudgeConfig {
     return {
       apiKey: this.env.OPENROUTER_API_KEY,
-      model: this.env.AI_MODEL || 'anthropic/claude-haiku-5.5',
+      model: this.game()?.ai_model || this.env.AI_MODEL || 'anthropic/claude-haiku-5.5',
       mode: this.env.AI_MODE || 'live',
       loadReference: (url) => this.loadReference(url),
     };
@@ -783,8 +794,10 @@ export class GameRoom extends DurableObject<Env> {
     }
     const existing = this.profileInFlight.get(challenge.id);
     if (existing) return existing;
+    const t0 = Date.now();
     const p = profileReference(challenge, this.judgeConfig())
-      .then((profile) => {
+      .then((generated) => {
+        const profile = { ...generated, generationMs: Date.now() - t0 };
         this.sql.exec(
           'INSERT OR REPLACE INTO reference_profiles (challenge_id, reference_url, profile_json, created_at) VALUES (?, ?, ?, ?)',
           challenge.id,
