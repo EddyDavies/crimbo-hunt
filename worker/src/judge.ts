@@ -238,7 +238,6 @@ async function callModel(
         ],
         response_format: { type: 'json_schema', json_schema: schema },
         max_tokens: maxTokens,
-        temperature: 0,
         // Only route to providers that honour the JSON schema.
         provider: { require_parameters: true },
       }),
@@ -253,9 +252,18 @@ async function callModel(
   const data = (await res.json()) as { choices?: { message?: { content?: string; refusal?: string } }[] };
   const msg = data.choices?.[0]?.message;
   if (msg?.refusal) throw new Error(`Model refused: ${msg.refusal.slice(0, 200)}`);
+  const text = (msg?.content ?? '').trim();
   try {
-    return JSON.parse(msg?.content ?? '');
+    return JSON.parse(text);
   } catch {
-    throw new Error('Model returned invalid JSON');
+    // Some models wrap the JSON in a code fence or add a sentence around it.
+    const start = text.indexOf('{');
+    const end = text.lastIndexOf('}');
+    if (start >= 0 && end > start) {
+      try {
+        return JSON.parse(text.slice(start, end + 1));
+      } catch {}
+    }
+    throw new Error(`Model returned invalid JSON: ${text.slice(0, 120)}`);
   }
 }
